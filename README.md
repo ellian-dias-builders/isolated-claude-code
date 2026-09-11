@@ -83,6 +83,20 @@ mkdir -p ~/.claude && touch ~/.gitconfig ~/.claude/.credentials.json
 Alternativa: apagar as duas linhas `- ${HOME}/...:/seed/...:ro` do
 `docker-compose.yml`. Elas são conveniência, não requisito.
 
+#### Se o seu Compose for v2.32+
+
+Confira com `docker compose version`. A partir da v2.32 existe a forma longa
+com `required: false` (pula o mount quando o arquivo não existe) e
+`create_host_path: false` (proíbe o Docker de criar o diretório no host) —
+que resolve o efeito colateral acima em vez de contorná-lo. Ela está
+**comentada** no `docker-compose.yml`, logo abaixo das duas linhas em uso:
+descomente os dois blocos `type: bind` e apague as duas linhas curtas.
+
+Ficou comentada, e não como padrão, porque **versão anterior à v2.32 não a
+ignora** — reprova a validação do arquivo inteiro com `additional properties
+'required' not allowed` e o container não sobe. Como o template se propõe a
+rodar em qualquer máquina com Docker, o default é o que funciona em todas.
+
 ## Toolchain: `.tool-versions` manda na imagem
 
 O `.tool-versions` da raiz do repositório é a **única** declaração do toolchain.
