@@ -77,6 +77,25 @@ pelo `.tool-versions` do diretório em que o comando roda, com fallback no
 `~/.tool-versions` do host (montado em `/home/dev/.tool-versions`) — de graça
 para um reator multi-módulo em que cada projeto pede um JDK diferente.
 
+### Vários JDKs num monorepo
+
+Como os shims vêm antes de `/usr/local` no `PATH`, cada diretório com `.tool-versions`
+próprio resolve o seu JDK, sem configurar nada no container. Num monorepo em que
+cada projeto pede uma versão, `java -version` varia conforme o diretório de onde o
+comando roda:
+
+| Diretório | `.tool-versions` | `java -version` |
+|---|---|---|
+| raiz do monorepo | `~/.tool-versions` do host | o default do host (ex.: corretto 25) |
+| `servico-a/` | próprio | corretto 21 |
+| `servico-b/` | próprio | corretto 11 |
+| `legado/` | próprio | adoptopenjdk 8 |
+
+Um projeto sem `.tool-versions` próprio cai no `~/.tool-versions` do host.
+`asdf current`, rodado no diretório, mostra de qual arquivo cada versão veio. É
+útil também para reatores que misturam níveis de `release` (por exemplo, `release
+21` nos exemplos e `release 8` no core): o `javac` certo vem do arquivo do módulo.
+
 `JAVA_HOME` não pode ser fixo na imagem porque depende do `.tool-versions` em
 vigor: `/etc/profile.d/asdf-java-home.sh` o exporta via `asdf where java`, então
 **shell de login** (`bash -l`, o que `docker compose exec claude bash` dá) tem
