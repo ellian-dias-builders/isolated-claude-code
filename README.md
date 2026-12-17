@@ -1,5 +1,13 @@
 # isolated-claude-code
 
+> **Variante `variante/asdf-do-host`** — o toolchain (JDK, Maven, Node, Rust) vem
+> do `~/.asdf` do host, montado read-only; a imagem só carrega o ferramental da
+> sessão. Serve a quem já mantém o asdf na máquina e quer o container usando
+> exatamente as mesmas versões. Para o ambiente que exige só Docker, use a
+> [`main`](https://github.com/ellian-dias-builders/isolated-claude-code/tree/main);
+> o [mapa de variantes](https://github.com/ellian-dias-builders/isolated-claude-code/blob/main/README.md#variantes)
+> compara todas.
+
 Template de ambiente Docker para rodar o **Claude Code** sem dar a ele acesso ao
 filesystem do host, já com o ferramental de sessão (`caveman`, `rtk`) e com o
 toolchain de build (JDK, Maven, Node, Rust) vindo do **asdf do host** — a imagem

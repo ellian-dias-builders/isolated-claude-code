@@ -9,7 +9,7 @@
 
 # Versões fixadas: a imagem é reproduzível e cada bump é deliberado.
 ARG NODE_VERSION=24.19.0
-ARG CLAUDE_CODE_VERSION=2.1.267
+ARG CLAUDE_CODE_VERSION=2.1.276
 ARG CAVEMAN_VERSION=1.3.3
 
 # Estágio só de build: o Claude Code e o caveman são pacotes npm, então instalar
