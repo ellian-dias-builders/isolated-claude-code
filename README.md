@@ -9,6 +9,78 @@ Node ou o próprio Claude Code instalados no host — nada é montado de lá al�
 repositório. Quem já tiver `~/.gitconfig` e login do Claude Code no host ganha
 uma cópia deles de brinde; quem não tiver sobe o container do mesmo jeito.
 
+## Variantes
+
+O repositório mantém o mesmo ambiente em três arranjos, cada um numa branch e
+com a sua linha de releases. **A `main` é a versão autocontida** — a que serve
+na dúvida. As outras existem porque resolvem um caso de uso que a `main`
+resolve pior.
+
+| Variante | Branch | Release | Requisito do host | Toolchain (JDK, Maven, Node, Rust) |
+|---|---|---|---|---|
+| **Autocontida** (esta) | [`main`](https://github.com/ellian-dias-builders/isolated-claude-code/tree/main) | [`v2.0.0`](https://github.com/ellian-dias-builders/isolated-claude-code/releases/tag/v2.0.0) | só Docker | instalado na imagem pelo asdf, conforme o `.tool-versions` |
+| **asdf do host** | [`variante/asdf-do-host`](https://github.com/ellian-dias-builders/isolated-claude-code/tree/variante/asdf-do-host) | [`v1.1.0`](https://github.com/ellian-dias-builders/isolated-claude-code/releases/tag/v1.1.0) | Docker + `~/.asdf` + `/usr/bin/asdf` | bind read-only do asdf do host |
+| **Workspace `pnb-code`** | [`variante/workspace-pnb-code`](https://github.com/ellian-dias-builders/isolated-claude-code/tree/variante/workspace-pnb-code) | [`pnb-code-v1.0.0`](https://github.com/ellian-dias-builders/isolated-claude-code/releases/tag/pnb-code-v1.0.0) | o da `asdf do host` | o da `asdf do host` |
+
+### Qual escolher
+
+- **Quero subir em qualquer máquina e não depender de nada instalado nela** →
+  `main`. Mudar o toolchain é editar o `.tool-versions` e rodar `docker compose
+  build`. O preço: a imagem é maior e as dependências Maven são baixadas uma vez
+  por volume.
+- **Já mantenho o asdf no host, tenho vários JDKs e quero que o container use
+  exatamente as mesmas versões, sem rebuild** → `variante/asdf-do-host`.
+  Instalar ferramenta é ato do host (o bind é read-only) e aparece no container
+  na hora. O preço: sem o asdf do host, não há sessão — nem o `caveman`, que é
+  JavaScript e resolve o Node pelo shim.
+- **Trabalho no workspace `pnb-code`** → `variante/workspace-pnb-code`: o
+  modelo da anterior mais o que é daquele workspace. Serve também de exemplo
+  de como especializar o ambiente para um monorepo de projetos.
+
+### O que muda entre elas
+
+| | `main` | `variante/asdf-do-host` | `variante/workspace-pnb-code` |
+|---|---|---|---|
+| Toolchain | na imagem (`asdf install`) | `~/.asdf` do host, bind `ro` em `/opt/asdf` | idem `asdf do host` |
+| Imagem | uma etapa; `.tool-versions` na raiz define o toolchain | multi-stage: Node só no estágio de build (`cli`) | idem `asdf do host` |
+| Contexto de build | raiz do repositório | `docker/claude` | `docker/claude` |
+| Cache Maven | volume nomeado `maven-repo` | bind `rw` de `~/.m2/repository`, compartilhado com o host | idem `asdf do host` |
+| Login do Claude e `~/.gitconfig` | opcionais: o entrypoint ignora o que faltar | montados direto; o host precisa tê-los | idem `asdf do host` |
+| `JAVA_HOME` | `asdf where java`, em shell de login | idem | idem |
+| MCPs | `caveman` e `caveman-cloud` | idem | + `buildersos` (do `.mcp.json`); `datadog` só no host |
+| `settings.xml` | server `github` + perfil `ppn-shared` | idem | só o server `github` |
+| Imagem / container | `code/claude-dev` / `code` | `pnb-code/claude-dev` / `pnb-code` | `pnb-logger/claude-dev` / `pnb-code` |
+
+### Trocar de variante
+
+```bash
+git clone https://github.com/ellian-dias-builders/isolated-claude-code.git
+cd isolated-claude-code
+git switch variante/asdf-do-host      # ou variante/workspace-pnb-code
+```
+
+Para ter duas lado a lado sem trocar de branch, use um worktree:
+`git worktree add ../isolated-claude-code-asdf variante/asdf-do-host`.
+
+Antes de trocar, derrube o ambiente atual com `docker compose down`. As imagens
+e os containers têm nomes diferentes, mas o volume `claude-home` tem o mesmo nome
+em todas as variantes, então no mesmo diretório ele seria reaproveitado com o
+home semeado pela outra. Se o home não servir à variante nova, `docker compose
+down -v` o recria — e apaga o login e o histórico.
+
+### Como as branches se relacionam
+
+As variantes **não são mescladas entre si**: a `main` e a `variante/asdf-do-host`
+divergem na estrutura do Dockerfile, do compose e do entrypoint, e um merge
+produziria conflitos sem sentido. A `variante/workspace-pnb-code` nasce da
+`asdf-do-host`. Mudança que vale para todas — como subir a versão do Claude Code
+— é aplicada em cada branch por `cherry-pick`, e cada uma recebe o seu release.
+
+O histórico de versões segue a linha de cada branch: `v2.x` é a `main`, `v1.x` é
+a `asdf-do-host` e `pnb-code-vN` é o workspace. O `v1.0.0` é a primeira
+publicação do modelo asdf do host (Claude Code 2.1.267) e o `v1.1.0` o
+atualiza; o `v2.0.0` é a virada para a imagem autocontida.
+
 ## Pré-requisitos
 
 Docker e Docker Compose v2, mais duas variáveis exportadas — o
