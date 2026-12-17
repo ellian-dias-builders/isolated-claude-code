@@ -9,6 +9,72 @@ Node ou o próprio Claude Code instalados no host — nada é montado de lá al�
 repositório. Quem já tiver `~/.gitconfig` e login do Claude Code no host ganha
 uma cópia deles de brinde; quem não tiver sobe o container do mesmo jeito.
 
+## Variantes
+
+O repositório mantém o mesmo ambiente em dois arranjos, cada um numa branch e
+com a sua linha de releases. **A `main` é a versão autocontida** — a que serve
+na dúvida. A outra existe porque resolve um caso de uso que a `main` resolve
+pior.
+
+| Variante | Branch | Release | Requisito do host | Toolchain (JDK, Maven, Node, Rust) |
+|---|---|---|---|---|
+| **Autocontida** (esta) | [`main`](https://github.com/ellian-dias-builders/isolated-claude-code/tree/main) | [`v2.0.0`](https://github.com/ellian-dias-builders/isolated-claude-code/releases/tag/v2.0.0) | só Docker | instalado na imagem pelo asdf, conforme o `.tool-versions` |
+| **asdf do host** | [`variante/asdf-do-host`](https://github.com/ellian-dias-builders/isolated-claude-code/tree/variante/asdf-do-host) | [`v1.1.0`](https://github.com/ellian-dias-builders/isolated-claude-code/releases/tag/v1.1.0) | Docker + `~/.asdf` + `/usr/bin/asdf` | bind read-only do asdf do host |
+
+### Qual escolher
+
+- **Quero subir em qualquer máquina e não depender de nada instalado nela** →
+  `main`. Mudar o toolchain é editar o `.tool-versions` e rodar `docker compose
+  build`. O preço: a imagem é maior e as dependências Maven são baixadas uma vez
+  por volume.
+- **Já mantenho o asdf no host, tenho vários JDKs e quero que o container use
+  exatamente as mesmas versões, sem rebuild** → `variante/asdf-do-host`.
+  Instalar ferramenta é ato do host (o bind é read-only) e aparece no container
+  na hora. É também a que serve a um monorepo em que cada projeto pede um JDK
+  diferente — a seção "Vários JDKs num monorepo" do README da branch mostra
+  como. O preço: sem o asdf do host, não há sessão — nem o `caveman`, que é
+  JavaScript e resolve o Node pelo shim.
+
+### O que muda entre elas
+
+| | `main` | `variante/asdf-do-host` |
+|---|---|---|
+| Toolchain | na imagem (`asdf install`) | `~/.asdf` do host, bind `ro` em `/opt/asdf` |
+| Imagem | uma etapa; `.tool-versions` na raiz define o toolchain | multi-stage: Node só no estágio de build (`cli`) |
+| Contexto de build | raiz do repositório | `docker/claude` |
+| Cache Maven | volume nomeado `maven-repo` | bind `rw` de `~/.m2/repository`, compartilhado com o host |
+| Login do Claude e `~/.gitconfig` | opcionais: o entrypoint ignora o que faltar | montados direto; o host precisa tê-los |
+| `JAVA_HOME` | `asdf where java`, em shell de login | idem |
+
+### Trocar de variante
+
+```bash
+git clone https://github.com/ellian-dias-builders/isolated-claude-code.git
+cd isolated-claude-code
+git switch variante/asdf-do-host
+```
+
+Para ter as duas lado a lado sem trocar de branch, use um worktree:
+`git worktree add ../isolated-claude-code-asdf variante/asdf-do-host`.
+
+Antes de trocar, derrube o ambiente atual com `docker compose down`. O volume
+`claude-home` tem o mesmo nome nas duas variantes, então no mesmo diretório ele
+seria reaproveitado com o home semeado pela outra. Se o home não servir à
+variante nova, `docker compose down -v` o recria — e apaga o login e o histórico.
+
+### Como as branches se relacionam
+
+As variantes **não são mescladas entre si**: a `main` e a `variante/asdf-do-host`
+divergem na estrutura do Dockerfile, do compose e do entrypoint, e um merge
+produziria conflitos sem sentido. Mudança que vale para as duas — como subir a
+versão do Claude Code — é aplicada em cada branch por `cherry-pick`, e cada uma
+recebe o seu release.
+
+O histórico de versões segue a linha de cada branch: `v2.x` é a `main` e `v1.x`
+é a `asdf-do-host`. O `v1.0.0` é a primeira publicação do modelo asdf do host
+(Claude Code 2.1.267) e o `v1.1.0` o atualiza; o `v2.0.0` é a virada para a
+imagem autocontida.
+
 ## Pré-requisitos
 
 Docker e Docker Compose v2, mais duas variáveis exportadas — o
